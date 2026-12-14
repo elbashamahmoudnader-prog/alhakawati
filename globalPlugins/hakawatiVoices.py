@@ -2225,12 +2225,49 @@ BUILTIN_WORDS = (
 	# واتساب comes out "w a t s a b" with a short a. One extra alef gives
 	# "w a t s aː b", which is the word exactly.
 	("واتساب", "وااتساب"),
+	# --- seed 3: measured one word at a time, /tmp/dict_probe.py ---
+	# مجلد is "m i ɡ a l l i d". The sukun on the ل stops the extra vowel:
+	# "m a ɡ l a d".
+	("مجلد", "مَجْلَد"),
+	# تصفح is "t e s f ɑ ħ", one flat syllable. The shadda gives
+	# "t e s ɑ f f ɑ ħ".
+	("تصفح", "تصفّح"),
+	# منطق is "m ɑ n t e q": the ق is right but the last vowel is wrong. A sukun
+	# on the ق gives "m ɑ n t ɑ q" and keeps the real ق.
+	("منطق", "منطقْ"),
+	# ذ is read as d by the front end: ذهب is "d a h a b". The ز spelling is
+	# "z a h a b". Only whole words are replaced, so الذهب and ذهبت are untouched.
+	("ذهب", "زهب"),
+	# ذكر is "d a k a r"; زِكْر is "z i k r".
+	("ذكر", "زِكْر"),
+	# هذا is "h aː z aː". هزا is "h a z aː" - both alefs long, but no long a in
+	# the middle, which is the Egyptian word.
+	("هذا", "هزا"),
+	# العالمين loses the madd of the article. The written harakat keep it:
+	# "i l ʕ aː l a m iː n a".
+	("العالمين", "الْعَالَمِينَ"),
+	# نوافذ is "n i w aː f i z"; the harakat give "n a w aː f i z".
+	("نوافذ", "نَوَافِذ"),
+	# لصق is "l ɑ s s ɑ ʔ" with a doubled s and a vowel at the end. A sukun on
+	# the ص gives "l ɑ s ʔ".
+	("لصق", "لَصْق"),
+	# The ق that the front end keeps as a real qaf, where Egyptian says a glottal
+	# stop. Spelling the stop with ء is the only lever that works: قرار is
+	# "q a r aː r", ئرار is "ʔ a r aː r".
+	("قرار", "ئرار"),
+	("قانون", "ئانون"),
+	("واقع", "وائع"),
+	("الواقع", "الوائع"),
+	("قيد", "قيدْ"),
+	# قراءة is "q i r aː ʔ a" with a real qaf, and it is in half of NVDA's own
+	# menu items (قراءة مستمرة, قراءة الكل). ئراءة is "ʔ a r aː ʔ a".
+	("قراءة", "ئراءة"),
 )
 
 #: Bumped when the built-in list changes. The file remembers every built-in
 #: word it has been offered, so a word added later still reaches a dictionary
 #: that was seeded before it existed, and a word the user deleted stays gone.
-BUILTIN_SEED = 2
+BUILTIN_SEED = 3
 
 #: The words the first seed shipped. A dictionary written by an older version
 #: has no record of what it was offered, so these count as offered: a word the

@@ -27,7 +27,7 @@
 
 ### التركيب
 
-1. نزّل ملف `alhakawati-0.9.53.nvda-addon` من صفحة الإصدارات.
+1. نزّل ملف `alhakawati-0.9.54.nvda-addon` من صفحة الإصدارات.
 2. افتح الملف، ووافق على التركيب، وأعد تشغيل NVDA.
 3. NVDA + N ← التفضيلات ← الحكواتي ← تنزيل الصوت المصري. استنى لحد ما يخلص.
 4. NVDA + Ctrl + S ← اختار «الحكواتي» من قائمة الأصوات ← اختار «مصري — راجل» أو «مصري — ست».
@@ -81,7 +81,7 @@ a user-editable pronunciation dictionary, and no keyboard shortcut taken from NV
 
 ### Install
 
-1. Download `alhakawati-0.9.53.nvda-addon` from the releases page.
+1. Download `alhakawati-0.9.54.nvda-addon` from the releases page.
 2. Open it, accept the install, restart NVDA.
 3. NVDA + N → Preferences → الحكواتي → download the Egyptian voice. Wait for it to finish.
 4. NVDA + Ctrl + S → pick «الحكواتي» in the synthesizer list → pick a voice.
