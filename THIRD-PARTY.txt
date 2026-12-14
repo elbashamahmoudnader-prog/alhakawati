@@ -1,0 +1,70 @@
+Third party components in the alhakawati add-on (الحكواتي)
+==========================================================
+
+This file describes what the add-on ships and what the voice pack it downloads
+contains. From 0.9.32 the add-on itself ships no third party binaries: only our
+own Python code. Everything else arrives in the Egyptian voice pack, which the
+add-on downloads on the user's request.
+
+Inside this .nvda-addon
+-----------------------
+alhakawati code (synthDrivers/piperArabic.py, globalPlugins/hakawatiVoices.py)
+  Written for this add-on by Mahmoud Nader. No third party code is bundled.
+  The add-on runs inside NVDA (https://www.nvaccess.org), GPL v2 or later.
+
+The Egyptian voice pack (downloaded, not inside this file)
+----------------------------------------------------------
+tiny-voca-neural-egyptian-code-switching: model.onnx and code/arz_frontend,
+code/tiny_voca, code/dizione
+  https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching
+  Apache License 2.0. Model and training code: oddadmix (Ahmed Wasfy).
+  Architecture, training code and the English phonemizer (dizione):
+  tiny-voca by Muhammed Nazeem (https://github.com/n4ze3m/tiny-voca), Apache-2.0.
+  We did not modify these files.
+
+eSpeak NG fork with the Cairene voice "arz": espeak-ng.exe, libespeak-ng.dll,
+espeak-ng-data (including arz_dict)
+  https://github.com/espeak-ng/espeak-ng
+  Fork source (the arz-v2 branch, 54,125,348 bytes):
+  https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/main/espeak-ng-arz.tar.gz
+  sha256 d6d1c6444acd0263b2aebcebf87fe516e3a8708fed012af8607ecb8044e9030f
+  This link belongs to the model author and can move; if it does, a copy is
+  hosted by us and the link above is replaced.
+  GNU General Public License version 3 or later. The fork is the work of the
+  model author. We build it unmodified. Its source is published, and the
+  licence text is in LICENSES/GPL-3.0.txt.
+
+ONNX Runtime: pylibs/onnxruntime
+  https://github.com/microsoft/onnxruntime
+  MIT License, Copyright (c) Microsoft Corporation.
+  Licence: LICENSES/MIT-onnxruntime.txt
+  Third party notices: LICENSES/onnxruntime-ThirdPartyNotices.txt
+
+NumPy 2.1.3: pylibs/numpy
+  https://numpy.org
+  BSD 3-Clause License, Copyright (c) 2005-2024, NumPy Developers.
+  Licence: LICENSES/BSD-3-numpy.txt
+
+OpenBLAS (shipped as scipy-openblas64 inside numpy.libs)
+  https://github.com/OpenMathLib/OpenBLAS
+  BSD 3-Clause License, Copyright (c) 2011-2014, The OpenBLAS Project.
+  Licence: LICENSES/BSD-3-OpenBLAS.txt
+
+Microsoft Visual C++ runtime (msvcp140.dll inside numpy.libs)
+  Redistributed as part of the NumPy wheel under the Microsoft Visual Studio
+  redistributable terms.
+
+phonemizer data (English lexicon and homograph data)
+  CMUdict, Copyright (C) 1993-2015 Carnegie Mellon University, BSD 2-Clause:
+  LICENSES/BSD-2-CMUdict.txt
+  Homograph data, Apache License 2.0: LICENSES/Apache-2.0.txt
+
+Removed in 0.9.32
+-----------------
+Piper (piper.exe and its DLLs), libtashkeel and the stock eSpeak NG DLL are no
+longer part of this add-on. They were used by the older piper voices, which the
+Egyptian voice replaced.
+
+Where the licence texts are
+---------------------------
+Every licence named above is in the LICENSES folder of this add-on.

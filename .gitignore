@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Build output: releases are published as GitHub Release assets, not committed
+dist/
+*.nvda-addon
+
+# Runtime logs the add-on writes next to its own code during a build test
+haka-debug.log
+*.log
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

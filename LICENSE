@@ -1,0 +1,25 @@
+الحكواتي (alhakawati) — صوت مصري لـ NVDA
+Copyright (C) 2026 Mahmoud Nader <elbashamahmoudnader@gmail.com>
+
+This add-on is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+The full licence text is in LICENSES/GPL-3.0.txt inside this add-on.
+
+لماذا GPL-3.0-or-later وليست GPL-2.0 فقط
+----------------------------------------
+الإضافة نفسها كود مكتوب لـ الحكواتي، وNVDA نفسه GPL v2 أو أحدث. لكن الإضافة
+بتنزّل «حزمة الصوت المصري»، وجواها فورك eSpeak NG (espeak-ng.exe و
+libespeak-ng.dll وبياناته) موزّع تحت GPL-3.0-or-later. التوزيع المجمّع اللي فيه
+المكوّن ده لازم يبقى GPL-3.0-or-later، عشان كده الإضافة كلها GPL-3.0-or-later
+وليست GPL-2.0-only. «v2 or later» معناها إن لك الحق تختار 3، وده اللي بنعمله هنا.
+
+تراخيص كل مكوّن على حدة، ومكان كل نص ترخيص: في ملف THIRD-PARTY.txt ومجلد
+LICENSES جوه الإضافة، وبتظهر للمستخدم من قائمة NVDA ← التفضيلات ← الحكواتي ←
+التراخيص والمصادر.
