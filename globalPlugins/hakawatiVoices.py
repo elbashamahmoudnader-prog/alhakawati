@@ -1468,7 +1468,11 @@ def _dropWaslHamza(pairs, text):
 	groups = []
 	start = None
 	for index, pair in enumerate(pairs):
-		if pair[0] == "<sp>":
+		# A space and every punctuation mark end a word. Punctuation is not
+		# opened as a word of its own: "الرسايل، والقرار" is two words, and the
+		# comma between them used to glue them into one group, which made the
+		# count disagree with the text and left the whole sentence alone.
+		if pair[0] == "<sp>" or pair[0] in _EGY_BOUNDARIES:
 			if start is not None:
 				groups.append((start, index))
 				start = None
@@ -1560,7 +1564,11 @@ def _restoreMadd(pairs, text):
 	groups = []
 	start = None
 	for index, pair in enumerate(pairs):
-		if pair[0] == "<sp>":
+		# A space and every punctuation mark end a word. Punctuation does not
+		# open a word of its own: "الرسايل، والقرار" is two words, and the comma
+		# used to glue them into one group, which made the count disagree with
+		# the text and left the whole sentence alone.
+		if pair[0] == "<sp>" or pair[0] in _EGY_BOUNDARIES:
 			if start is not None:
 				groups.append((start, index))
 				start = None
@@ -2232,9 +2240,6 @@ BUILTIN_WORDS = (
 	# تصفح is "t e s f ɑ ħ", one flat syllable. The shadda gives
 	# "t e s ɑ f f ɑ ħ".
 	("تصفح", "تصفّح"),
-	# منطق is "m ɑ n t e q": the ق is right but the last vowel is wrong. A sukun
-	# on the ق gives "m ɑ n t ɑ q" and keeps the real ق.
-	("منطق", "منطقْ"),
 	# ذ is read as d by the front end: ذهب is "d a h a b". The ز spelling is
 	# "z a h a b". Only whole words are replaced, so الذهب and ذهبت are untouched.
 	("ذهب", "زهب"),
@@ -2251,23 +2256,39 @@ BUILTIN_WORDS = (
 	# لصق is "l ɑ s s ɑ ʔ" with a doubled s and a vowel at the end. A sukun on
 	# the ص gives "l ɑ s ʔ".
 	("لصق", "لَصْق"),
-	# The ق that the front end keeps as a real qaf, where Egyptian says a glottal
-	# stop. Spelling the stop with ء is the only lever that works: قرار is
-	# "q a r aː r", ئرار is "ʔ a r aː r".
-	("قرار", "ئرار"),
-	("قانون", "ئانون"),
-	("واقع", "وائع"),
-	("الواقع", "الوائع"),
-	("قيد", "قيدْ"),
-	# قراءة is "q i r aː ʔ a" with a real qaf, and it is in half of NVDA's own
-	# menu items (قراءة مستمرة, قراءة الكل). ئراءة is "ʔ a r aː ʔ a".
-	("قراءة", "ئراءة"),
+	# The hamza on a nabra: bare قارئ is "ʔ aː r i" and loses the final stop,
+	# bare قارئات is "ʔ aː r ʔ aː t" and loses the i. The written harakat give
+	# "ʔ aː r i ʔ" and "ʔ aː r i ʔ aː t". Mahmoud spelled قارئات out himself.
+	("قارئ", "قَارِئ"),
+	("قارئات", "قَارِئَات"),
+	# The same missing long vowels, in words with a hamza that are said all day.
+	("رئيسية", "رَئِيسِيَّة"),   # r a ʔ i s i j j a -> r a ʔ iː s iː j a
+	("مسؤولية", "مَسْؤُولِيَّة"),  # m a s ʔ u l i j j a -> m a s ʔ uː l iː j a
 )
 
 #: Bumped when the built-in list changes. The file remembers every built-in
 #: word it has been offered, so a word added later still reaches a dictionary
 #: that was seeded before it existed, and a word the user deleted stays gone.
-BUILTIN_SEED = 3
+BUILTIN_SEED = 6
+
+#: Built-in words that were shipped once and must be taken back out. 0.9.54
+#: spelled a ق as ء to force a glottal stop (قرار -> ئرار); Mahmoud heard it and
+#: said Egyptians say قرار, قانون, قراءة, قاهرة with the real qaf, and the engine
+#: was already right. An entry is removed only when it still carries exactly the
+#: replacement this list names, so a word the user edited themselves stays.
+RETIRED_BUILTIN_WORDS = (
+	("قرار", "ئرار"),
+	("قانون", "ئانون"),
+	("واقع", "وائع"),
+	("الواقع", "الوائع"),
+	("قيد", "قيدْ"),
+	("قراءة", "ئراءة"),
+	# 0.9.54 also carried these two, and both made a word worse. منطق was
+	# "m ɑ n t e q" from the engine; the entry made it "m ɑ n t ɑ q". بيئات moved
+	# one vowel and was not worth a word of its own.
+	("منطق", "منطقْ"),
+	("بيئات", "بِيئَات"),
+)
 
 #: The words the first seed shipped. A dictionary written by an older version
 #: has no record of what it was offered, so these count as offered: a word the
@@ -2311,6 +2332,20 @@ def seedBuiltinWords():
 		except (TypeError, ValueError):
 			pass
 	offered = [str(word) for word in offered]
+	retired = 0
+	for source, target in RETIRED_BUILTIN_WORDS:
+		keep = []
+		for entry in entries:
+			if (isinstance(entry, dict)
+					and str(entry.get("from") or "").strip() == source
+					and entry.get("to") == target):
+				retired += 1
+				continue
+			keep.append(entry)
+		entries = keep
+		have.discard(source)
+		if source in offered:
+			offered.remove(source)
 	added = 0
 	for word, replacement in BUILTIN_WORDS:
 		if word in have:
@@ -2325,7 +2360,8 @@ def seedBuiltinWords():
 		have.add(word)
 		offered.append(word)
 		added += 1
-	changed = added > 0 or data.get("builtin_words") != offered or data.get("builtin") != BUILTIN_SEED
+	changed = (added > 0 or retired > 0
+		or data.get("builtin_words") != offered or data.get("builtin") != BUILTIN_SEED)
 	if not changed:
 		return False
 	data["words"] = entries
@@ -2341,8 +2377,8 @@ def seedBuiltinWords():
 	except Exception:
 		_hakaLog("FAILED: dictionary: could not seed %s" % path, _sys.exc_info()[1])
 		return False
-	_hakaLog("dictionary: %d built-in word(s) added, once" % added)
-	return added > 0
+	_hakaLog("dictionary: %d built-in word(s) added, %d retired" % (added, retired))
+	return changed
 
 
 def loadDictionaryEntries():

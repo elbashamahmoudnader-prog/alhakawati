@@ -23,7 +23,7 @@ and `transform/nvdaAPIVersions.json`.
 cd alhakawati-repo
 git init
 git add .
-git commit -m "alhakawati 0.9.54: Egyptian Arabic voice for NVDA"
+git commit -m "alhakawati 0.9.55: Egyptian Arabic voice for NVDA"
 git branch -M main
 git remote add origin https://github.com/<account>/alhakawati.git
 git push -u origin main
@@ -35,10 +35,10 @@ release. The file is included in this archive only so the first release has it r
 ## 2. Create the release
 
 1. On GitHub: **Releases → Draft a new release**.
-2. Tag: `v0.9.54`. Title: `0.9.54`.
+2. Tag: `v0.9.55`. Title: `0.9.55`.
 3. Upload **two** assets:
-   - `alhakawati-0.9.54.nvda-addon` (122,572 bytes,
-     sha256 `d8223680d87696913b1af0ab3d8e8774304f0f4b827ee4a1a94af5d99f149ad2`)
+   - `alhakawati-0.9.55.nvda-addon` (123,117 bytes,
+     sha256 `b0548da3506fbd32879c3bc4e8f85622c306960d2e6a16ef5e9dcecd9668f0a3`)
    - the voice pack `alhakawati-egyptian-pack.tar.gz` (68,244,851 bytes,
      sha256 `f57490de359642a7d429470d345f239c70bc4a9d2916d59b83a2c9b380f04044`) —
      one file is fine, GitHub allows up to 2 GiB per release asset.
@@ -46,7 +46,7 @@ release. The file is included in this archive only so the first release has it r
 5. Check the direct link works in a browser (it must download the file, not open a page):
 
 ```
-https://github.com/<account>/alhakawati/releases/download/v0.9.54/alhakawati-0.9.54.nvda-addon
+https://github.com/<account>/alhakawati/releases/download/v0.9.55/alhakawati-0.9.55.nvda-addon
 ```
 
 ## 3. Submit to the Add-on Store
@@ -56,11 +56,11 @@ https://github.com/<account>/alhakawati/releases/download/v0.9.54/alhakawati-0.9
 2. Fill it in:
    - **Add-on name**: `alhakawati` (must match the manifest `name` exactly; it is unique —
      checked against all 657 add-ons in the store, nothing similar).
-   - **Download URL**: the `https://…/releases/download/v0.9.54/alhakawati-0.9.54.nvda-addon`
+   - **Download URL**: the `https://…/releases/download/v0.9.55/alhakawati-0.9.55.nvda-addon`
      link from step 2. It must start with `https://` and end with `.nvda-addon`.
    - **Channel**: `stable`.
    - **Source repository**: the GitHub repository address.
-   - **SHA256**: `d8223680d87696913b1af0ab3d8e8774304f0f4b827ee4a1a94af5d99f149ad2`
+   - **SHA256**: `b0548da3506fbd32879c3bc4e8f85622c306960d2e6a16ef5e9dcecd9668f0a3`
 3. Submit. This opens an issue and generates a pull request.
 4. **First submission of this add-on needs manual approval** by NV Access to be added to the
    approved-submitters list for the id `alhakawati`. The guide says it can take up to two
@@ -75,7 +75,7 @@ https://github.com/<account>/alhakawati/releases/download/v0.9.54/alhakawati-0.9
 ## 4. After it is listed
 
 - Fill `url` in `manifest.ini` with the repository address and ship it with the next
-  version (0.9.55 or later), not by editing 0.9.54.
+  version (0.9.56 or later), not by editing 0.9.55.
 - Every later version repeats step 2 and step 3 (new tag, new asset, new submission) with a
   new sha256.
 
