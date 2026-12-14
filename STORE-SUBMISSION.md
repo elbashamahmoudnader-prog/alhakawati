@@ -23,7 +23,7 @@ and `transform/nvdaAPIVersions.json`.
 cd alhakawati-repo
 git init
 git add .
-git commit -m "alhakawati 0.9.51: Egyptian Arabic voice for NVDA"
+git commit -m "alhakawati 0.9.52: Egyptian Arabic voice for NVDA"
 git branch -M main
 git remote add origin https://github.com/<account>/alhakawati.git
 git push -u origin main
@@ -35,10 +35,10 @@ release. The file is included in this archive only so the first release has it r
 ## 2. Create the release
 
 1. On GitHub: **Releases → Draft a new release**.
-2. Tag: `v0.9.51`. Title: `0.9.51`.
+2. Tag: `v0.9.52`. Title: `0.9.52`.
 3. Upload **two** assets:
-   - `alhakawati-0.9.51.nvda-addon` (119,384 bytes,
-     sha256 `47424c8bca42da8e206433317c518c153b38468d082568e21bbec1f0acc01bd7`)
+   - `alhakawati-0.9.52.nvda-addon` (119,042 bytes,
+     sha256 `60f3fd8aef031b2fa572a2b36b27235915b30360c43e134ba793342a53c8f11b`)
    - the voice pack `alhakawati-egyptian-pack.tar.gz` (68,244,851 bytes,
      sha256 `f57490de359642a7d429470d345f239c70bc4a9d2916d59b83a2c9b380f04044`) —
      one file is fine, GitHub allows up to 2 GiB per release asset.
@@ -46,7 +46,7 @@ release. The file is included in this archive only so the first release has it r
 5. Check the direct link works in a browser (it must download the file, not open a page):
 
 ```
-https://github.com/<account>/alhakawati/releases/download/v0.9.51/alhakawati-0.9.51.nvda-addon
+https://github.com/<account>/alhakawati/releases/download/v0.9.52/alhakawati-0.9.52.nvda-addon
 ```
 
 ## 3. Submit to the Add-on Store
@@ -56,11 +56,11 @@ https://github.com/<account>/alhakawati/releases/download/v0.9.51/alhakawati-0.9
 2. Fill it in:
    - **Add-on name**: `alhakawati` (must match the manifest `name` exactly; it is unique —
      checked against all 657 add-ons in the store, nothing similar).
-   - **Download URL**: the `https://…/releases/download/v0.9.51/alhakawati-0.9.51.nvda-addon`
+   - **Download URL**: the `https://…/releases/download/v0.9.52/alhakawati-0.9.52.nvda-addon`
      link from step 2. It must start with `https://` and end with `.nvda-addon`.
    - **Channel**: `stable`.
    - **Source repository**: the GitHub repository address.
-   - **SHA256**: `47424c8bca42da8e206433317c518c153b38468d082568e21bbec1f0acc01bd7`
+   - **SHA256**: `60f3fd8aef031b2fa572a2b36b27235915b30360c43e134ba793342a53c8f11b`
 3. Submit. This opens an issue and generates a pull request.
 4. **First submission of this add-on needs manual approval** by NV Access to be added to the
    approved-submitters list for the id `alhakawati`. The guide says it can take up to two
@@ -75,7 +75,7 @@ https://github.com/<account>/alhakawati/releases/download/v0.9.51/alhakawati-0.9
 ## 4. After it is listed
 
 - Fill `url` in `manifest.ini` with the repository address and ship it with the next
-  version (0.9.52 or later), not by editing 0.9.51.
+  version (0.9.53 or later), not by editing 0.9.52.
 - Every later version repeats step 2 and step 3 (new tag, new asset, new submission) with a
   new sha256.
 
@@ -83,8 +83,9 @@ https://github.com/<account>/alhakawati/releases/download/v0.9.51/alhakawati-0.9
 
 - The store only distributes the `.nvda-addon`. The 68 MB voice pack is downloaded by the
   add-on itself on first run, so the release asset for the pack is for the project's own
-  hosting — see `PACK.md`. Version 0.9.51 still pulls the pack from three Google Drive
-  parts; pointing it at the release asset needs a small code change and a new version.
+  hosting — see `PACK.md`. Since 0.9.52 the add-on pulls the pack from one release asset (see
+  `PACK.md`). 0.9.51 fetched it from three Google Drive parts, and one of them was
+  removed, so 0.9.51 cannot install the voice.
 - The store does not audit the code. It enforces the sha256 (so a release is immutable) and
   scans with VirusTotal.
 - NV Access expects add-ons to follow the NVDA code of conduct.

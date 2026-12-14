@@ -940,11 +940,16 @@ class VoicesDialog(wx.Dialog):
 
 # ----- الصوت المصري (tiny-voca ONNX) -----
 
-EGY_PARTS = (
-	("1A10aRgG-sFszHWYAjpF3eHV2nF5qemSw", 24000000, "aff33cdad65596168f778870629907f5b0e55603e135f892a4456df9d5c10a48"),
-	("1FZQKFvO41NuIHs_Mtn0V30Q9099OXA1l", 24000000, "3932adef775ee4e4b289b3ad40a0f8b602dada8600c8101d0a09bcf41a2d2323"),
-	("1-Lhc-eoOyJnfJ-SzAY_I8zVRYKzm72IG", 20244851, "089c72c596ddc78a5eb2e0411dbfb70c0adf7d0cc26a71dc35f9fff00b853ab9"),
+#: One file, one host: the pack is a release asset of the project's own
+#: repository. It used to be three Google Drive parts, and on 2026-12-14 the
+#: middle part was deleted from the account, so every new install failed with
+#: a 404 halfway through the download. A release asset belongs to the project
+#: and cannot disappear like that.
+EGY_PACK_URL = (
+	"https://github.com/elbashamahmoudnader-prog/alhakawati/releases/download/"
+	"v0.9.51/alhakawati-egyptian-pack.tar.gz"
 )
+EGY_PACK_SIZE = 68244851
 EGY_ARCHIVE_SHA = "f57490de359642a7d429470d345f239c70bc4a9d2916d59b83a2c9b380f04044"
 EGY_SAMPLE = SAMPLE_TEXT
 
@@ -1085,9 +1090,8 @@ class _DownloadCancelled(Exception):
 	"""The user closed the voice manager while the pack was downloading."""
 
 
-def _downloadPart(fileId, path, size, sha, index, total, done, progress, cancelled):
-	"""Fetch one part, resuming what is already on disk. Raises with the reason."""
-	url = "https://drive.usercontent.google.com/download?id=%s&export=download&confirm=t" % fileId
+def _downloadPart(url, path, size, sha, index, total, done, progress, cancelled):
+	"""Fetch the pack, resuming what is already on disk. Raises with the reason."""
 	position = os.path.getsize(path) if os.path.isfile(path) else 0
 	if position > size:
 		position = 0
@@ -1120,7 +1124,7 @@ def _downloadPart(fileId, path, size, sha, index, total, done, progress, cancell
 				head = response.read(300).decode("utf-8", "replace").replace("\n", " ")[:160]
 				_hakaLog("egyptian: the server sent a web page for part %d: %s" % (index, head))
 				raise ValueError(
-					"درايف رجّع صفحة ويب مش الملف. اللينك محتاج صلاحية أو الحصة اليومية خلصت"
+					"السيرفر رجّع صفحة ويب مش ملف الصوت. جرّب تاني بعد شوية"
 				)
 			if position and status != 206:
 				# The server ignored the Range header and starts from the top.
@@ -1169,54 +1173,33 @@ def _egyDownload(progress=None, cancelled=None):
 	if _egyReady():
 		_hakaLog("egyptian: the pack is already unpacked, nothing to download")
 		return root
-	parts = []
-	total = sum(part[1] for part in EGY_PARTS)
-	for index, partInfo in enumerate(EGY_PARTS):
-		fileId, size, sha = partInfo
-		path = os.path.join(root, "part%d" % index)
-		done = sum(
-			os.path.getsize(os.path.join(root, "part%d" % other))
-			for other in range(index)
-			if os.path.isfile(os.path.join(root, "part%d" % other))
-		)
-		if os.path.isfile(path) and os.path.getsize(path) == size and _sha256(path) == sha:
-			_hakaLog("egyptian: part %d is already on disk and matches" % index)
-			parts.append(path)
-			if progress is not None:
-				progress(int((done + size) * 100 / total), "الجزء %d من %d كان موجود خلاص" % (index + 1, len(EGY_PARTS)))
-			continue
-		_downloadPart(fileId, path, size, sha, index, total, done, progress, cancelled)
-		parts.append(path)
-		if progress is not None:
-			progress(int((done + size) * 100 / total), "الجزء %d من %d خلص" % (index + 1, len(EGY_PARTS)))
 	archive = os.path.join(root, "pack.tar.gz")
-	if os.path.isfile(archive) and _sha256(archive) == EGY_ARCHIVE_SHA:
-		_hakaLog("egyptian: the archive is already joined and verified")
+	good = (
+		os.path.isfile(archive)
+		and os.path.getsize(archive) == EGY_PACK_SIZE
+		and _sha256(archive) == EGY_ARCHIVE_SHA
+	)
+	if good:
+		_hakaLog("egyptian: the archive is already on disk and matches")
 	else:
-		with open(archive, "wb") as target:
-			for path in parts:
-				with open(path, "rb") as source:
-					while True:
-						block = source.read(1024 * 256)
-						if not block:
-							break
-						target.write(block)
-		if _sha256(archive) != EGY_ARCHIVE_SHA:
-			raise ValueError("ملف الصوت المصري مش مطابق")
+		if os.path.isfile(archive) and os.path.getsize(archive) > EGY_PACK_SIZE:
+			# A file longer than the pack is not ours: start it over.
+			try:
+				os.remove(archive)
+			except OSError:
+				pass
+		_downloadPart(EGY_PACK_URL, archive, EGY_PACK_SIZE, EGY_ARCHIVE_SHA, 0, 1, 0, progress, cancelled)
 	_hakaLog("egyptian: archive verified, unpacking into %s" % root)
 	_egyUnpack(archive, root)
-	for path in parts + [archive]:
-		try:
-			os.remove(path)
-		except OSError:
-			pass
+	try:
+		os.remove(archive)
+	except OSError:
+		pass
 	if not _egyReady():
 		raise ValueError("الفك خلص بس الملفات مش مكتملة")
 	_hakaLog("egyptian: pack ready at %s" % root)
-	return root
 
 
-#: Windows flag that stops a console program from opening a window.
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 

@@ -18,16 +18,15 @@ one file of up to 2 GiB per release asset, so 68 MB needs no splitting. (The 100
 people remember is for files committed *into* the repository tree — never commit this
 file; upload it as a release asset.)
 
-## What still has to change before the pack lives on GitHub
+## Where the add-on gets it
 
-Version 0.9.51 still downloads the pack as **three Google Drive parts**, pinned by id,
-size and sha256 (`EGY_PARTS` and `EGY_ARCHIVE_SHA` in `globalPlugins/hakawatiVoices.py`).
-That works, but a Drive link is not a release asset: it can be rate limited and it does
-not belong to the project.
+Since 0.9.52 the add-on downloads the pack as **one release asset** (`EGY_PACK_URL`,
+`EGY_PACK_SIZE` and `EGY_ARCHIVE_SHA` in `globalPlugins/hakawatiVoices.py`), and the
+download resumes if it is interrupted. The asset is attached to the v0.9.51 release and
+keeps the same bytes and sha256.
 
-Moving the pack to the release needs a small code change (one URL instead of three part
-ids) and therefore a new version. The archive sha256 above does not change: the same
-bytes can be uploaded to the release.
+Until 0.9.51 the pack was fetched as three Google Drive parts. One of those parts was
+removed from Drive, so 0.9.51 cannot install the voice any more; use 0.9.52 or later.
 
 ## Verifying the pack
 
