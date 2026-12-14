@@ -898,11 +898,86 @@ def _applyDictionary(text):
 	return text
 
 
+#: Make the harakat a reader typed reach the sound (tanween, «الله» with
+#: diacritics). Measured; see _fixDiacritics below. Undiacritized text is never
+#: touched, so nothing that works today can change.
+EGY_DIACRITICS_FIX = True
+
+#: The front end reads the harakat it is given but drops a final tanween:
+#: "رَحْمَةٌ" came out "r a ħ m a" and "كِتَابٌ" came out "k i k aː b", with the
+#: -un simply gone. Written out as a vowel plus a sukun'd ن the same words come
+#: out "r a ħ m a t u n" and "k i t aː b u n", which is how they are read aloud.
+_TANWEEN = {
+	"\u064c": "\u064f\u0646\u0652",   # ٌ  -> ُنْ
+	"\u064d": "\u0650\u0646\u0652",   # ٍ  -> ِنْ
+	"\u064b": "\u064e\u0646\u0652",   # ً  -> َنْ
+}
+
+#: «الله» carries a shadda, and the front end breaks it when a haraka is
+#: written: "اللَّه" alone came out "ʔ i l l a" - the ه vanished and the word
+#: sounded like «إلّا». The same word with its diacritics removed comes out
+#: "ʔ a l l aː h". The letters are compared with the diacritics stripped, so
+#: both orders a keyboard can produce (fatha then shadda, or shadda then fatha)
+#: are caught, and only the form with no final haraka is rewritten: with a
+#: final kasra the front end already keeps the ه.
+_ALLAH_LETTERS = "\u0627\u0644\u0644\u0647"
+_FINAL_HARAKA = "\u064f\u0650"          # damma, kasra
+
+#: A word is left alone when it carries no haraka at all, so undiacritized text
+#: reaches the front end byte for byte as before.
+_WORD_RE = re.compile(r"[^\s]+")
+
+
+def _fixDiacritics(text):
+	"""Make the diacritics a reader typed actually reach the sound.
+
+	Only the rules that were measured to change the result are here. The shadda
+	needs none (the front end already doubles the consonant: دَبّة and دبة both
+	come out "d a b b a"), the sun letters and the dagger alif are already right
+	(الرَّحْمَٰنِ comes out "ʔ i r r a ħ m aː n i"), and a stem long vowel before
+	ـِينَ is dropped by the front end whatever the spelling, which no text rule
+	can repair - see NEXT-FIXES.txt.
+	"""
+	if not text or not _hasDiacritics(text):
+		return text
+	out = []
+	for word in _WORD_RE.findall(text):
+		if not _hasDiacritics(word):
+			out.append(word)
+			continue
+		fixed = word
+		if (
+			_stripDiacritics(fixed) == _ALLAH_LETTERS
+			and not fixed.endswith(tuple(_FINAL_HARAKA))
+		):
+			fixed = _ALLAH_LETTERS
+		else:
+			expanded = []
+			for position, char in enumerate(fixed):
+				replacement = _TANWEEN.get(char)
+				followedByAlef = fixed[position + 1:position + 2] == "\u0627"
+				if replacement and not (char == "\u064b" and followedByAlef):
+					# كِتَابًا writes the fathatan before its alef, and that
+					# spelling already reads correctly; expanding it lost the
+					# long vowel ("k i t a b a n a" instead of "k i t aː b a n").
+					expanded.append(replacement)
+				else:
+					expanded.append(char)
+			fixed = "".join(expanded)
+		out.append(fixed)
+	changed = " ".join(out)
+	if changed != text:
+		_hakaLog("diacritics: %r -> %r" % (text[:40], changed[:40]))
+	return changed
+
+
 def _prepareText(text, useDictionary=True):
 	"""Everything the text needs before it becomes phonemes."""
 	text = _stripEmoji(text)
 	if useDictionary:
 		text = _applyDictionary(text)
+	if EGY_DIACRITICS_FIX:
+		text = _fixDiacritics(text)
 	return _normalizeForVoice(text)
 
 

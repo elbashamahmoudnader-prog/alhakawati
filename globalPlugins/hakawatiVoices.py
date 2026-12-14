@@ -1302,6 +1302,11 @@ EGY_YEAR_WAW_DROP = True
 #: a hamza (إيه، ألف، إيد) keeps its stop, because the text says so.
 EGY_WASL_HAMZA = True
 
+#: Put back a long vowel the front end drops (قارئات، إعدادات، الضَّالِّينَ).
+#: Only words written with harakat are touched; undiacritized text never reaches
+#: this rule because the letters carry no haraka to place the vowel with.
+EGY_RESTORE_MADD = True
+
 #: The vowel the front end backs next to an emphatic consonant (ط ض ص ظ) is
 #: lengthened, because the user heard the three versions and chose the long one.
 #: The front end marks that vowel as ɑ, so ɑ -> ɑː is the whole rule.
@@ -1490,6 +1495,134 @@ def _dropWaslHamza(pairs, text):
 		return pairs
 	dropped = set(drops)
 	return [pair for index, pair in enumerate(pairs) if index not in dropped]
+
+
+#: The front end drops a long vowel it cannot place. "قارئات" comes out
+#: "ʔ a r ʔ aː t" with the first ا gone, "إعدادات" comes out "ʔ a ʕ d a d aː t",
+#: and every word ending in ـِينَ loses its stem madd ("الضَّالِّينَ" ->
+#: "d d ɑ l l iː n ɑ", heard as «الدولينا»). The letter is in the text and the
+#: haraka that carries it is in the text, so the vowel is put back here, after
+#: the consonant that carries it.
+_HARAKA_FATHA = "\u064e"
+_HARAKA_DAMMA = "\u064f"
+_HARAKA_KASRA = "\u0650"
+_MADD_ALEF = "\u0627"
+_MADD_ALEF_MAQSURA = "\u0649"
+_MADD_WAW = "\u0648"
+_MADD_YA = "\u064a"
+_ARABIC_LETTER_RE = re.compile(r"[\u0621-\u064A]")
+_VOWEL_SYMBOLS = frozenset(("a", "aː", "ɑ", "ɑː", "i", "iː", "e", "eː", "u", "uː", "o", "oː"))
+_LONG_BY_LETTER = {"\u0627": "aː", "\u0649": "aː", "\u0648": "uː", "\u064a": "iː"}
+
+
+def _wordLetters(word):
+	"""Each Arabic letter of a word with the haraka written before it.
+
+	The haraka *before* the letter is what decides whether و and ي are long
+	vowels (دَارَ, نُور, فِيل) or consonants (وَلَد, يَد); the haraka after it
+	only marks the letter as vocalised at all.
+	"""
+	letters = []
+	previous = ""
+	for char in word:
+		if _ARABIC_LETTER_RE.match(char):
+			letters.append((char, previous))
+			previous = ""
+		elif char in (_HARAKA_FATHA, _HARAKA_DAMMA, _HARAKA_KASRA, "\u0652"):
+			previous = char
+	return letters
+
+
+def _isMaddLetter(char, before):
+	"""True when this letter carries a long vowel, not a consonant."""
+	if char in (_MADD_ALEF, _MADD_ALEF_MAQSURA):
+		return before in ("", _HARAKA_FATHA)
+	if char == _MADD_WAW:
+		return before == _HARAKA_DAMMA
+	if char == _MADD_YA:
+		return before == _HARAKA_KASRA
+	return False
+
+
+def _restoreMadd(pairs, text):
+	"""Put back a long vowel the front end dropped, word by word.
+
+	Only words written with harakat are touched, and only when the letters and
+	the phonemes line up one for one (the same number of consonants). A word
+	whose article merged with a sun letter, or whose letters the front end
+	regrouped, fails that check and is left exactly as it came.
+	"""
+	if not text or not pairs:
+		return pairs
+	words = text.split()
+	if not words:
+		return pairs
+	groups = []
+	start = None
+	for index, pair in enumerate(pairs):
+		if pair[0] == "<sp>":
+			if start is not None:
+				groups.append((start, index))
+				start = None
+		elif start is None:
+			start = index
+	if start is not None:
+		groups.append((start, len(pairs)))
+	if len(groups) != len(words):
+		return pairs
+	out = list(pairs)
+	insertions = []
+	replacements = []
+	for (first, last), word in zip(groups, words):
+		if first < last and out[first][0] == "<bos>":
+			first += 1
+		if last - first < 2:
+			continue
+		letters = _wordLetters(word)
+		if not letters:
+			continue
+		consonants = [item for item in letters if not _isMaddLetter(*item)]
+		madds = []
+		seen = 0
+		for char, before in letters:
+			if _isMaddLetter(char, before):
+				madds.append((seen, char))
+			else:
+				seen += 1
+		positions = [
+			index for index in range(first, last)
+			if out[index][0] not in _VOWEL_SYMBOLS and out[index][0] not in _EGY_BOUNDARIES
+		]
+		if len(positions) != len(consonants):
+			continue
+		for consonantIndex, char in madds:
+			# The madd letter follows the consonant that carries it, so the
+			# vowel to lengthen belongs to the consonant before it.
+			carrier = consonantIndex - 1
+			if carrier < 0 or carrier >= len(positions):
+				continue
+			longSymbol = _LONG_BY_LETTER.get(char)
+			if not longSymbol:
+				continue
+			after = positions[carrier] + 1
+			if after >= last:
+				continue
+			present = out[after][0]
+			if present not in _VOWEL_SYMBOLS:
+				insertions.append((after, (longSymbol, 0)))
+				continue
+			# A short vowel where the text has a long one: lengthen it, but only
+			# when it is the same vowel. A different vowel is left alone.
+			pairsToLong = {"a": "aː", "ɑ": "ɑː", "i": "iː", "u": "uː", "e": "eː", "o": "oː"}
+			if pairsToLong.get(present) == longSymbol or (present == "ɑ" and longSymbol == "aː"):
+				replacements.append((after, (longSymbol if present != "ɑ" else "ɑː", out[after][1])))
+	if not insertions and not replacements:
+		return pairs
+	for position, pair in sorted(replacements, reverse=True):
+		out[position] = pair
+	for position, pair in sorted(insertions, reverse=True):
+		out.insert(position, pair)
+	return out
 
 
 def _egyptianise(pairs, dropYearWaw=False, emphaticLong=None, yearWawTargets=None):
@@ -1796,6 +1929,14 @@ class EgyptianEngine(object):
 					if len(pairs) != before:
 						_hakaLog(
 							"egyptian: %d wasl glottal stop(s) dropped" % (before - len(pairs)),
+							mirror=False,
+						)
+				if getattr(self, "restoreMadd", EGY_RESTORE_MADD):
+					before = len(pairs)
+					pairs = _restoreMadd(pairs, text)
+					if len(pairs) != before:
+						_hakaLog(
+							"egyptian: %d long vowel(s) put back" % (len(pairs) - before),
 							mirror=False,
 						)
 				emphaticLong = getattr(self, "emphaticLong", EGY_EMPHATIC_LONG)
