@@ -253,7 +253,12 @@ CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 #: Sentences longer than this are split before synthesis so the first audio
 #: starts sooner and cancel stays responsive.
-MAX_CHUNK = 220
+#: Mahmoud's report: the voice is slow in chat apps (Unigram, browsers), where
+#: every message is a short line. A long piece is synthesized in one go, so the
+#: user waits for the whole line before hearing a word. 90 characters is about
+#: one short sentence, which keeps the wait to the first word short and still
+#: leaves the model enough words to place the stress correctly.
+MAX_CHUNK = 90
 
 #: How long the driver stays silent before it asks NVDA for another voice:
 #: several phrases in a row, and at least this many seconds, so a slow start
@@ -278,6 +283,16 @@ EMPHATIC_SETTING = BooleanDriverSetting(
 #: استنى/اتكلم/اتنين - has no glottal stop in Egyptian: "estanna", not
 #: "ʔistanna". A checkbox like the one above, on by default because the stop is
 #: a sound the user does not say; the words written with a hamza keep theirs.
+#: A ق written in the word is said as a real qaf. Mahmoud's report on
+#: 2026-12-16: «إيقاف مؤقت» came out «إيئاف مؤئت». On by default; the user can
+#: turn it off in the voice settings if he prefers the old sound.
+QAF_SETTING = BooleanDriverSetting(
+	"keepQaf",
+	"القاف قاف",
+	defaultVal=True,
+	displayName="القاف قاف",
+)
+
 WASL_SETTING = BooleanDriverSetting(
 	"waslHamza",
 	"همزة الوصل مصري",
@@ -1252,6 +1267,7 @@ class SynthDriver(_BaseSynthDriver):
 		_BaseSynthDriver.VolumeSetting(),
 		EMPHATIC_SETTING,
 		WASL_SETTING,
+		QAF_SETTING,
 		PAUSE_SETTING,
 	)
 	supportedCommands = frozenset(
@@ -1391,6 +1407,7 @@ class SynthDriver(_BaseSynthDriver):
 		engine.load()
 		engine.emphaticLong = self._get_emphaticLong()
 		engine.waslHamza = self._get_waslHamza()
+		engine.keepQaf = self._get_keepQaf()
 		engine.pauseScale = self._get_pauseScale() / 100.0
 		# NVDA applies the saved rate before the engine exists, so the speed
 		# has to be handed over here or the voice starts at 1.0 every time.
@@ -1812,6 +1829,23 @@ class SynthDriver(_BaseSynthDriver):
 		except Exception:
 			_hakaLog("FAILED: wasl: could not pass the setting to the engine", _sys.exc_info()[1])
 		_hakaLog("wasl: the wasl glottal stop is %s" % ("dropped" if value else "kept",))
+
+	def _get_keepQaf(self):
+		return bool(getattr(self, "_keepQaf", True))
+
+	def _set_keepQaf(self, value):
+		if isinstance(value, str):
+			value = value.strip().lower() in ("true", "1", "yes")
+		value = bool(value)
+		if value == getattr(self, "_keepQaf", None):
+			return
+		self._keepQaf = value
+		try:
+			if self._engine is not None:
+				self._engine.keepQaf = value
+		except Exception:
+			_hakaLog("FAILED: qaf: could not pass the setting to the engine", _sys.exc_info()[1])
+		_hakaLog("qaf: the qaf is %s" % ("kept" if value else "read as a glottal stop",))
 
 	def _get_volume(self):
 		return getattr(self, "_volume", 100)
