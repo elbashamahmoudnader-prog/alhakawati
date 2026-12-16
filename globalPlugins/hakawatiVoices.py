@@ -1307,6 +1307,34 @@ EGY_WASL_HAMZA = True
 #: this rule because the letters carry no haraka to place the vowel with.
 EGY_RESTORE_MADD = True
 
+#: The front end turns a ق into a glottal stop by rule (قلب -> ʔalb). Mahmoud's
+#: report on 2026-12-16: «إيقاف مؤقت» came out «إيئاف مؤئت», and a ق must stay a
+#: ق in the words that are written with one. This puts the ق back where the
+#: written letter is ق, word by word, using the same letter-to-phoneme alignment
+#: as the madd rule. The words the front end already says with a real qaf
+#: (قصة، منطق) are left exactly as they are.
+EGY_KEEP_QAF = True
+
+#: The letters and sounds the qaf rule works with.
+_QAF = "\u0642"
+_QAF_SOUND = "q"
+_GLOTTAL_STOP = "\u0294"
+
+#: The first sound each Arabic letter can stand for, so the qaf alignment can
+#: tell a real pairing (د with d) from a slip (د with a glottal stop). Only the
+#: first character of the phoneme is compared.
+_LETTER_SOUNDS = {
+	"\u0627": "\u0294a", "\u0628": "b", "\u062a": "t", "\u062b": "ts",
+	"\u062c": "\u02613d", "\u062d": "\u0127", "\u062e": "x", "\u062f": "d",
+	"\u0630": "zd", "\u0631": "r", "\u0632": "z", "\u0633": "s",
+	"\u0634": "\u0283", "\u0635": "s", "\u0636": "d", "\u0637": "t",
+	"\u0638": "z", "\u0639": "\u0295", "\u063a": "\u0263", "\u0641": "f",
+	"\u0642": "q\u0294", "\u0643": "k", "\u0644": "l", "\u0645": "m",
+	"\u0646": "n", "\u0647": "h", "\u0648": "w", "\u064a": "j",
+	"\u0621": "\u0294", "\u0623": "\u0294", "\u0625": "\u0294",
+	"\u0624": "\u0294", "\u0626": "\u0294", "\u0629": "th", "\u0649": "a",
+}
+
 #: The vowel the front end backs next to an emphatic consonant (ط ض ص ظ) is
 #: lengthened, because the user heard the three versions and chose the long one.
 #: The front end marks that vowel as ɑ, so ɑ -> ɑː is the whole rule.
@@ -1633,6 +1661,163 @@ def _restoreMadd(pairs, text):
 	return out
 
 
+def _qafAlignment(letters, symbols):
+	"""Which written letter goes with which consonant phoneme.
+
+	The front end does not emit one consonant per written letter: a و or ي
+	written as a long vowel (حقوق، تطبيق) produces no consonant at all, a ة at
+	the end of a word produces a vowel, and a doubled consonant (مؤقت) produces
+	one sound more than it has letters. So the letters that can go either way
+	are optional, a consonant may be left over, and a small dynamic program
+	finds the cheapest way to line them up. Pairing a ق with a sound that is
+	not a qaf or a glottal stop costs more, so the cheap path keeps a ق on the
+	sound it really belongs to.
+
+	``letters`` is the (letter, haraka-before) list, ``symbols`` the consonant
+	phonemes of the word. Returns a list of (letterIndex, phonemeIndex) pairs.
+	"""
+	count = len(symbols)
+	free = _MADD_ALEF + _MADD_ALEF_MAQSURA + _MADD_WAW + _MADD_YA + "\u0629"
+	#: A bare hamza on an alef is usually a wasl stop that the front end drops
+	#: (اقرأ), but it can also be a real sound (أقلام). Skipping it costs one,
+	#: so it is skipped only when nothing cheaper lines the word up.
+	cheap = "\u0623"
+	total = len(letters)
+	big = 10 ** 6
+	cost = [[big] * (count + 1) for _ in range(total + 1)]
+	back = [[None] * (count + 1) for _ in range(total + 1)]
+	cost[0][0] = 0
+	for i in range(total):
+		char = letters[i][0]
+		skipLetter = 0 if char in free else (1 if char in cheap else big)
+		for j in range(count + 1):
+			here = cost[i][j]
+			if here >= big:
+				continue
+			if here + skipLetter < cost[i + 1][j]:
+				cost[i + 1][j] = here + skipLetter
+				back[i + 1][j] = (i, j, "letter")
+			if j < count:
+				allowed = _LETTER_SOUNDS.get(char, "")
+				penalty = 0 if (not allowed or symbols[j][0] in allowed) else 2
+				if here + penalty < cost[i + 1][j + 1]:
+					cost[i + 1][j + 1] = here + penalty
+					back[i + 1][j + 1] = (i, j, "pair")
+			if j < count and here + 1 < cost[i][j + 1]:
+				# a consonant with no letter of its own (a doubled one)
+				cost[i][j + 1] = here + 1
+				back[i][j + 1] = (i, j, "phoneme")
+	if cost[total][count] >= big:
+		return []
+	pairs = []
+	i, j = total, count
+	while (i, j) != (0, 0):
+		step = back[i][j]
+		if step is None:
+			return []
+		pi, pj, kind = step
+		if kind == "pair":
+			pairs.append((pi, pj))
+		i, j = pi, pj
+	pairs.reverse()
+	return pairs
+
+def _restoreQaf(pairs, text):
+	"""Put a ق back where the front end said a glottal stop instead.
+
+	Mahmoud's report on 2026-12-16: «إيقاف مؤقت» came out «إيئاف مؤئت», and a ق
+	must stay a ق in the words that are written with one. Only a ʔ standing
+	where the text has a ق is changed, so a real hamza (أحمد، سؤال، رأس) is
+	never touched, and a word the front end already says with a qaf (قصة،
+	منطق) is left exactly as it came.
+	"""
+	if not text or not pairs:
+		return pairs
+	words = text.split()
+	if not words:
+		return pairs
+	groups = []
+	start = None
+	for index, pair in enumerate(pairs):
+		if pair[0] == "<sp>" or pair[0] in _EGY_BOUNDARIES:
+			if start is not None:
+				groups.append((start, index))
+				start = None
+		elif start is None:
+			start = index
+	if start is not None:
+		groups.append((start, len(pairs)))
+	if len(groups) != len(words):
+		return pairs
+	out = list(pairs)
+	changed = 0
+	for (first, last), word in zip(groups, words):
+		if first < last and out[first][0] == "<bos>":
+			first += 1
+		letters = _wordLetters(word)
+		if not letters or not any(char == _QAF for char, _before in letters):
+			continue
+		positions = [
+			index for index in range(first, last)
+			if out[index][0] not in _VOWEL_SYMBOLS and out[index][0] not in _EGY_BOUNDARIES
+		]
+		if not positions:
+			continue
+		before = [out[index][0] for index in positions]
+		alignment = _qafAlignment(letters, before)
+		matched = {phonemeIndex: letterIndex for letterIndex, phonemeIndex in alignment}
+		for letterIndex, phonemeIndex in alignment:
+			if letters[letterIndex][0] != _QAF:
+				continue
+			index = positions[phonemeIndex]
+			if out[index][0] == _GLOTTAL_STOP:
+				out[index] = ("q", out[index][1])
+				changed += 1
+		# A doubled ق (مؤقت، حقّ) comes out of the front end as two glottal
+		# stops with only one letter to line up against. The leftover stop next
+		# to a qaf belongs to the same letter, so it becomes the second half of
+		# the geminate instead of staying a hamza.
+		for phonemeIndex in range(len(positions)):
+			if phonemeIndex in matched:
+				continue
+			index = positions[phonemeIndex]
+			if out[index][0] != _GLOTTAL_STOP:
+				continue
+			neighbour = None
+			for side in (phonemeIndex - 1, phonemeIndex + 1):
+				if side in matched and letters[matched[side]][0] == _QAF:
+					neighbour = side
+					break
+			if neighbour is not None and out[positions[neighbour]][0] == _QAF_SOUND:
+				out[index] = ("q", out[index][1])
+				changed += 1
+		# A doubled ق can leave two glottal stops in a row with one letter to
+		# line up against (مؤقت). A run of two stops in a word written with a
+		# ق is that letter said twice, so the whole run becomes a qaf.
+		if any(char == _QAF for char, _before in letters):
+			def flush(spots):
+				# A run of two or more touching stops is one doubled letter.
+				if len(spots) > 1:
+					for spot in spots:
+						out[spot] = ("q", out[spot][1])
+					return len(spots)
+				return 0
+
+			run = []
+			for spot, index in enumerate(positions + [None]):
+				if index is not None and before[spot] == _GLOTTAL_STOP:
+					if run and index == run[-1] + 1:
+						run.append(index)
+					else:
+						changed += flush(run)
+						run = [index]
+					continue
+				changed += flush(run)
+				run = []
+	if changed:
+		_hakaLog("egyptian: %d qaf put back" % changed, mirror=False)
+	return out
+
 def _egyptianise(pairs, dropYearWaw=False, emphaticLong=None, yearWawTargets=None):
 	"""Apply the Egyptian rules to (symbol, stress) pairs. Returns new pairs."""
 	out = []
@@ -1939,6 +2124,8 @@ class EgyptianEngine(object):
 							"egyptian: %d wasl glottal stop(s) dropped" % (before - len(pairs)),
 							mirror=False,
 						)
+				if getattr(self, "keepQaf", EGY_KEEP_QAF):
+					pairs = _restoreQaf(pairs, text)
 				if getattr(self, "restoreMadd", EGY_RESTORE_MADD):
 					before = len(pairs)
 					pairs = _restoreMadd(pairs, text)
@@ -2264,12 +2451,17 @@ BUILTIN_WORDS = (
 	# The same missing long vowels, in words with a hamza that are said all day.
 	("رئيسية", "رَئِيسِيَّة"),   # r a ʔ i s i j j a -> r a ʔ iː s iː j a
 	("مسؤولية", "مَسْؤُولِيَّة"),  # m a s ʔ u l i j j a -> m a s ʔ uː l iː j a
+	# مؤقت with the qaf rule gives "m u ʔ a q q a t" - the qaf is right but the
+	# last vowel is a. Mahmoud asked for m u ʔ a q q i t; the written kasra on
+	# the ق gives exactly that.
+	("مؤقت", "مُؤقِّت"),
+	("مؤقتًا", "مُؤَقِّتًا"),
 )
 
 #: Bumped when the built-in list changes. The file remembers every built-in
 #: word it has been offered, so a word added later still reaches a dictionary
 #: that was seeded before it existed, and a word the user deleted stays gone.
-BUILTIN_SEED = 6
+BUILTIN_SEED = 7
 
 #: Built-in words that were shipped once and must be taken back out. 0.9.54
 #: spelled a ق as ء to force a glottal stop (قرار -> ئرار); Mahmoud heard it and
